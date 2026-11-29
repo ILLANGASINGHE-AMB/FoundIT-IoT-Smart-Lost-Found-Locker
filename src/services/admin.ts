@@ -11,6 +11,7 @@ import type {
   Profile,
 } from '../types'
 import type { ClaimDetail, ClaimWithItems } from './claims'
+import { normalizeClaimDetail } from './claims'
 import type { MatchWithItems } from './matching'
 
 export { listProfiles as getUsers, adminUpdateUser } from './profile'
@@ -214,7 +215,7 @@ export async function getClaimForReview(id: string): Promise<AdminClaimReview> {
   if (error) throw new Error('Could not load the claim.')
   if (!data) throw new Error('Claim not found.')
 
-  const review = data as unknown as AdminClaimReview
+  const review = normalizeClaimDetail(data as unknown as AdminClaimReview)
   if (review.lost_full) {
     const { data: priv } = await supabase
       .from('lost_item_private')

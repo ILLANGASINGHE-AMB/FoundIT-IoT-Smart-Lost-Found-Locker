@@ -42,7 +42,23 @@ export async function getClaimById(id: string): Promise<ClaimDetail> {
     .maybeSingle()
   if (error) throw new Error('Could not load this claim.')
   if (!data) throw new Error('Claim not found.')
-  return data as unknown as ClaimDetail
+  return normalizeClaimDetail(data as unknown as ClaimDetail)
+}
+
+/**
+ * collections.claim_id is UNIQUE, so PostgREST embeds `collections` as a
+ * single object (or null) rather than an array. Normalise every embedded
+ * relation to an array so pages can index/sort them safely.
+ */
+const asArray = <T,>(v: T[] | T | null | undefined): T[] => (Array.isArray(v) ? v : v ? [v] : [])
+
+export function normalizeClaimDetail<T extends ClaimDetail>(claim: T): T {
+  return {
+    ...claim,
+    collections: asArray(claim.collections as Collection[] | Collection | null),
+    claim_verifications: asArray(claim.claim_verifications as ClaimVerification[] | ClaimVerification | null),
+    claim_attempts: asArray(claim.claim_attempts as ClaimAttempt[] | ClaimAttempt | null),
+  }
 }
 
 export async function getActiveClaimForMatch(matchId: string): Promise<Claim | null> {

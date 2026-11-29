@@ -51,8 +51,8 @@ export function ClaimDetailPage() {
   }
 
   const claim = query.data
-  const verifications = [...claim.claim_verifications].sort((a, b) => a.created_at.localeCompare(b.created_at))
-  const collection = claim.collections[0]
+  const verifications = [...(claim.claim_verifications ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const collection = claim.collections?.[0]
   const canCancel = ['PENDING', 'UNDER_REVIEW'].includes(claim.status)
 
   return (

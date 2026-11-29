@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -54,6 +54,7 @@ export function ReportForm({
   const [showCredential, setShowCredential] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const submitIntent = useRef(false)
 
   const {
     register,
@@ -108,7 +109,7 @@ export function ReportForm({
     navigate(detailPath(itemId), { replace: true })
   }
 
-  const onSubmit = handleSubmit(async (values) => {
+  const submitReport = handleSubmit(async (values) => {
     setSubmitError('')
     try {
       const common = {
@@ -156,13 +157,18 @@ export function ReportForm({
 
   // Only the final step may submit. Earlier steps (e.g. pressing Enter in an
   // input) just advance the wizard, so photos can never be skipped.
-  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     if (!isLastStep) {
       e.preventDefault()
       void next()
       return
     }
-    void onSubmit(e)
+    if (!submitIntent.current) {
+      e.preventDefault()
+      return
+    }
+    submitIntent.current = false
+    void submitReport(e)
   }
 
   const failedCount = photos.filter((p) => p.status === 'failed').length
@@ -389,7 +395,15 @@ export function ReportForm({
             Next <ArrowRight size={16} />
           </button>
         ) : (
-          <button key="submit" type="submit" className="btn btn-primary" disabled={busy}>
+          <button
+            key="submit"
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => {
+              submitIntent.current = true
+            }}
+          >
             <Send size={16} /> {isSubmitting ? 'Submitting…' : `Submit ${kind} report`}
           </button>
         )}

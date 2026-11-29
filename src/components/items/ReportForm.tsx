@@ -152,6 +152,19 @@ export function ReportForm({
     if (ok) setStep((s) => Math.min(s + 1, STEPS.length - 1))
   }
 
+  const isLastStep = step === STEPS.length - 1
+
+  // Only the final step may submit. Earlier steps (e.g. pressing Enter in an
+  // input) just advance the wizard, so photos can never be skipped.
+  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!isLastStep) {
+      e.preventDefault()
+      void next()
+      return
+    }
+    void onSubmit(e)
+  }
+
   const failedCount = photos.filter((p) => p.status === 'failed').length
   const busy = isSubmitting || uploading
 
@@ -212,7 +225,7 @@ export function ReportForm({
   }
 
   return (
-    <form className="card form report-wizard" onSubmit={onSubmit} noValidate>
+    <form className="card form report-wizard" onSubmit={handleFormSubmit} noValidate>
       <ol className="wizard-steps" aria-label="Progress">
         {STEPS.map((s, i) => (
           <li key={s.title} className={i === step ? 'current' : i < step ? 'done' : ''}>
@@ -369,12 +382,14 @@ export function ReportForm({
         ) : (
           <span />
         )}
-        {step < STEPS.length - 1 ? (
-          <button type="button" className="btn btn-dark" onClick={next}>
+        {/* Distinct keys stop React reusing one <button> and flipping its
+            type to "submit" mid-click, which auto-submitted the form. */}
+        {!isLastStep ? (
+          <button key="next" type="button" className="btn btn-dark" onClick={next}>
             Next <ArrowRight size={16} />
           </button>
         ) : (
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button key="submit" type="submit" className="btn btn-primary" disabled={busy}>
             <Send size={16} /> {isSubmitting ? 'Submitting…' : `Submit ${kind} report`}
           </button>
         )}

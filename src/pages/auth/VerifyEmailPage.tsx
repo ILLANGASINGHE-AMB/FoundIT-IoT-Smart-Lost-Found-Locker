@@ -31,8 +31,8 @@ export function VerifyEmailPage() {
       title="Check your inbox"
       subtitle={
         <>
-          We sent a verification link to <strong>{email || 'your email address'}</strong>. Open it to
-          activate your account, then sign in.
+          If an account can be created for <strong>{email || 'your email address'}</strong>, we sent
+          a verification link. Open it to activate your account, then sign in.
         </>
       }
       error={error}

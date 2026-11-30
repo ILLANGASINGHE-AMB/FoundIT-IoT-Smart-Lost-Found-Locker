@@ -6,7 +6,9 @@ function authError(message: string): Error {
   if (/email not confirmed/i.test(message)) {
     return new Error('Please verify your email address first — check your inbox for the link.')
   }
-  if (/already registered/i.test(message)) return new Error('An account with this email already exists.')
+  if (/already registered/i.test(message)) {
+    return new Error('Unable to complete registration. Please sign in or reset your password if you already have an account.')
+  }
   if (/rate limit/i.test(message)) return new Error('Too many attempts. Please wait a minute and try again.')
   return new Error(message)
 }
@@ -27,11 +29,10 @@ export async function signUp(input: {
     },
   })
   if (error) throw authError(error.message)
-  // Supabase returns a user with no identities when the email is taken
-  // (to avoid leaking which emails exist) — treat it as a duplicate.
-  if (data.user && data.user.identities?.length === 0) {
-    throw new Error('An account with this email already exists.')
-  }
+  // Do not expose whether an email is already registered (prevents account
+  // enumeration). Supabase returns a user with empty identities and null
+  // session for existing emails, so RegisterPage shows the same verification
+  // prompt regardless.
   return data
 }
 

@@ -716,13 +716,18 @@ html, body {
 /* ── Main Content Area ───────────────────────────────────── */
 .dashboard-main {
   flex: 1;
+  min-width: 0;
   margin-left: calc(var(--sidebar-collapsed) + 24px);
   display: flex;
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  transition: margin-left 0.15s ease;
+  transition: margin-left var(--transition-sidebar);
   overflow: hidden;
+}
+
+.sidebar:hover ~ .dashboard-main {
+  margin-left: calc(var(--sidebar-expanded) + 24px);
 }
 
 /* Top Bar */
@@ -1604,6 +1609,10 @@ html, body {
 
   .dashboard-main {
     margin-left: calc(56px + 16px);
+  }
+
+  .sidebar:hover ~ .dashboard-main {
+    margin-left: calc(220px + 16px);
   }
 
   .dashboard-topbar {

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Ban, KeyRound, Lock, Pencil } from 'lucide-react'
-import { cancelLostItem, getLostItemById, getLostItemPrivateInfo } from '../../services/lostItems'
+import { Ban, KeyRound, Lock, Pencil, Trash2 } from 'lucide-react'
+import { cancelLostItem, deleteLostItem, getLostItemById, getLostItemPrivateInfo } from '../../services/lostItems'
 import { getItemImages } from '../../services/items'
 import { useAuth } from '../../hooks/useAuth'
 import { formatDate, formatDateTime } from '../../lib/format'
@@ -20,6 +20,7 @@ import type { IdentifierType } from '../../types'
 /** /lost/:id — full report for its owner (private info included) or an admin. */
 export function LostItemDetailPage() {
   const { id = '' } = useParams()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -43,6 +44,17 @@ export function LostItemDetailPage() {
       toast.success('Report cancelled.')
       queryClient.invalidateQueries({ queryKey: ['lost-item', id] })
       queryClient.invalidateQueries({ queryKey: ['lost-items'] })
+    },
+  })
+
+  const remove = useMutation({
+    mutationFn: () => deleteLostItem(id),
+    onSuccess: () => {
+      toast.success('Lost report deleted.')
+      queryClient.invalidateQueries({ queryKey: ['lost-items'] })
+      queryClient.invalidateQueries({ queryKey: ['matches'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      navigate('/lost', { replace: true })
     },
   })
 
@@ -70,6 +82,7 @@ export function LostItemDetailPage() {
   const item = itemQuery.data
   const isOwner = item.user_id === user?.id
   const editable = isOwner && (item.status === 'LOST' || item.status === 'MATCHED')
+  const deletable = isOwner && ['LOST', 'MATCHED', 'CANCELLED'].includes(item.status)
   const canRecover = isOwner && !['RESOLVED', 'CANCELLED'].includes(item.status)
   const closeRecovery = () => {
     setRecovering(false)
@@ -89,7 +102,7 @@ export function LostItemDetailPage() {
           </span>
         }
         actions={
-          (editable || canRecover) && (
+          (editable || deletable || canRecover) && (
             <>
               {canRecover && (
                 <button type="button" className="btn btn-ghost" onClick={() => setRecovering(true)}>
@@ -103,8 +116,8 @@ export function LostItemDetailPage() {
                   </Link>
                   <button
                     type="button"
-                    className="btn btn-danger"
-                    disabled={cancel.isPending}
+                    className="btn btn-secondary"
+                    disabled={cancel.isPending || remove.isPending}
                     onClick={() =>
                       window.confirm('Cancel this lost report? Matching will stop and this cannot be undone.') &&
                       cancel.mutate()
@@ -113,6 +126,18 @@ export function LostItemDetailPage() {
                     <Ban size={16} /> Cancel report
                   </button>
                 </>
+              )}
+              {deletable && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={remove.isPending || cancel.isPending}
+                  onClick={() =>
+                    window.confirm('Permanently delete this lost report? This cannot be undone.') && remove.mutate()
+                  }
+                >
+                  <Trash2 size={16} /> {remove.isPending ? 'Deleting…' : 'Delete'}
+                </button>
               )}
             </>
           )

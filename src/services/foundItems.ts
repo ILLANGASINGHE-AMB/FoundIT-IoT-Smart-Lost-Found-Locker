@@ -65,3 +65,16 @@ export async function updateFoundItem(id: string, input: FoundItemUpdate): Promi
   const { error } = await supabase.from('found_items').update(input).eq('id', id)
   if (error) throw new Error(error.message.includes('no longer') ? error.message : 'Could not update the report.')
 }
+
+export async function deleteFoundItem(id: string): Promise<void> {
+  // Best-effort cleanup of uploaded storage files before removing DB row.
+  const { data: imgs } = await supabase.from('item_images').select('storage_path').eq('found_item_id', id)
+  if (imgs && imgs.length > 0) {
+    await supabase.storage
+      .from('item-images')
+      .remove(imgs.map((i) => i.storage_path))
+      .catch(() => {})
+  }
+  const { error } = await supabase.rpc('delete_found_item', { p_item_id: id })
+  if (error) throw new Error(error.message || 'Could not delete the report.')
+}

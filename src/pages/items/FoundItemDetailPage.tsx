@@ -1,7 +1,8 @@
-import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { Lock, MapPin, Pencil } from 'lucide-react'
-import { getFoundItemById } from '../../services/foundItems'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Lock, MapPin, Pencil, Trash2 } from 'lucide-react'
+import { deleteFoundItem, getFoundItemById } from '../../services/foundItems'
 import { getItemImages } from '../../services/items'
 import { useAuth } from '../../hooks/useAuth'
 import { formatDate, formatDateTime } from '../../lib/format'
@@ -16,13 +17,26 @@ import type { IdentifierType } from '../../types'
 /** /found/:id — found report (finder, admin, or owner of a matched lost item). */
 export function FoundItemDetailPage() {
   const { id = '' } = useParams()
+  const navigate = useNavigate()
   const { user } = useAuth()
+  const queryClient = useQueryClient()
 
   const itemQuery = useQuery({ queryKey: ['found-item', id], queryFn: () => getFoundItemById(id) })
   const imagesQuery = useQuery({
     queryKey: ['item-images', 'found', id],
     queryFn: () => getItemImages('found', id),
     staleTime: 30 * 60 * 1000,
+  })
+
+  const remove = useMutation({
+    mutationFn: () => deleteFoundItem(id),
+    onSuccess: () => {
+      toast.success('Found report deleted.')
+      queryClient.invalidateQueries({ queryKey: ['found-items'] })
+      queryClient.invalidateQueries({ queryKey: ['matches'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      navigate('/found', { replace: true })
+    },
   })
 
   if (itemQuery.isLoading) {
@@ -49,6 +63,7 @@ export function FoundItemDetailPage() {
   const item = itemQuery.data
   const isFinder = item.finder_id === user?.id
   const editable = isFinder && ['FOUND', 'IN_STORAGE', 'MATCHED'].includes(item.status)
+  const deletable = isFinder && ['FOUND', 'IN_STORAGE', 'MATCHED', 'CLOSED'].includes(item.status)
 
   return (
     <div className="page">
@@ -63,10 +78,26 @@ export function FoundItemDetailPage() {
           </span>
         }
         actions={
-          editable && (
-            <Link to={`/found/${item.id}/edit`} className="btn btn-secondary">
-              <Pencil size={16} /> Edit
-            </Link>
+          (editable || deletable) && (
+            <>
+              {editable && (
+                <Link to={`/found/${item.id}/edit`} className="btn btn-secondary">
+                  <Pencil size={16} /> Edit
+                </Link>
+              )}
+              {deletable && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={remove.isPending}
+                  onClick={() =>
+                    window.confirm('Permanently delete this found report? This cannot be undone.') && remove.mutate()
+                  }
+                >
+                  <Trash2 size={16} /> {remove.isPending ? 'Deleting…' : 'Delete'}
+                </button>
+              )}
+            </>
           )
         }
       />

@@ -90,3 +90,16 @@ export async function cancelLostItem(id: string): Promise<void> {
   const { error } = await supabase.from('lost_items').update({ status: 'CANCELLED' }).eq('id', id)
   if (error) throw new Error(error.message.includes('no longer') ? error.message : 'Could not cancel the report.')
 }
+
+export async function deleteLostItem(id: string): Promise<void> {
+  // Best-effort cleanup of uploaded storage files before removing DB row.
+  const { data: imgs } = await supabase.from('item_images').select('storage_path').eq('lost_item_id', id)
+  if (imgs && imgs.length > 0) {
+    await supabase.storage
+      .from('item-images')
+      .remove(imgs.map((i) => i.storage_path))
+      .catch(() => {})
+  }
+  const { error } = await supabase.rpc('delete_lost_item', { p_item_id: id })
+  if (error) throw new Error(error.message || 'Could not delete the report.')
+}
